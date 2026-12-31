@@ -1,5 +1,5 @@
 <template>
-  <div class="flex grow min-h-screen w-full">
+  <div class="flex grow min-h-screen w-full max-w-full overflow-x-hidden">
     <!-- Portal Demo 1 Sidebar -->
     <aside
       id="sidebar"
@@ -59,31 +59,31 @@
       </div>
 
       <!-- Sidebar Navigation -->
-      <div id="sidebar_wrapper" class="kt-sidebar-wrapper flex grow overflow-y-auto py-4 px-3">
-        <div id="sidebar_content" class="kt-sidebar-content flex flex-col grow w-full">
-          <nav class="kt-menu flex flex-col grow gap-1 w-full">
+      <div id="sidebar_wrapper" class="kt-sidebar-wrapper flex-1 min-h-0 overflow-y-auto overflow-x-hidden py-2 px-2.5 w-full min-w-0">
+        <div id="sidebar_content" class="kt-sidebar-content flex flex-col w-full min-w-0">
+          <nav class="kt-menu flex flex-col gap-0.5 w-full min-w-0">
             <template v-for="(group, gIdx) in menuGroups" :key="gIdx">
-              <div v-if="group.items.length" class="pt-3 pb-1 px-2.5 first:pt-0">
-                <span class="kt-menu-heading uppercase text-[11px] font-semibold tracking-wider text-muted-foreground">
+              <div v-if="group.items.length" class="pt-2 pb-0.5 px-2.5 first:pt-0">
+                <span class="kt-menu-heading uppercase text-[10px] font-semibold tracking-wider text-muted-foreground">
                   {{ group.label }}
                 </span>
               </div>
 
-              <div v-for="item in group.items" :key="item.path" class="kt-menu-item">
+              <div v-for="item in group.items" :key="item.path" class="kt-menu-item min-w-0">
                 <Link
                   :href="$url(item.path)"
                   @click="mobileMenuOpen = false"
                   :class="[
-                    'kt-menu-link flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                    'kt-menu-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13.5px] font-medium leading-normal transition-colors w-full min-w-0',
                     isActive(item.path)
                       ? 'bg-accent/80 text-primary font-semibold'
                       : 'text-foreground hover:bg-accent/60 hover:text-primary'
                   ]"
                 >
-                  <span class="kt-menu-icon w-5 text-center shrink-0">
-                    <i :class="[item.icon, 'text-base', isActive(item.path) ? 'text-primary' : 'text-muted-foreground']"></i>
+                  <span class="kt-menu-icon w-5 text-center shrink-0 flex items-center justify-center">
+                    <i :class="[item.icon, 'text-base leading-none', isActive(item.path) ? 'text-primary' : 'text-muted-foreground']"></i>
                   </span>
-                  <span class="kt-menu-title truncate">{{ item.title }}</span>
+                  <span class="kt-menu-title leading-normal break-words min-w-0">{{ item.title }}</span>
                 </Link>
               </div>
             </template>
@@ -92,14 +92,14 @@
       </div>
 
       <!-- Public Website Link (if enabled) -->
-      <div v-if="settings.enable_public_website" class="p-3 border-t border-border shrink-0">
+      <div v-if="settings.enable_public_website" class="p-2.5 border-t border-border shrink-0">
         <a
           :href="$url('/')"
           target="_blank"
-          class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg border border-border text-xs font-medium text-secondary-foreground hover:text-primary hover:border-primary/40 transition-colors"
+          class="flex items-center justify-center gap-2 w-full py-1.5 px-3 rounded-lg border border-border text-xs font-medium text-secondary-foreground hover:text-primary hover:border-primary/40 transition-colors"
         >
-          <i class="ki-filled ki-exit-right-corner text-sm"></i>
-          <span class="kt-menu-title truncate">View Public Website</span>
+          <i class="ki-filled ki-exit-right-corner text-sm shrink-0"></i>
+          <span class="kt-menu-title">View Public Website</span>
         </a>
       </div>
     </aside>
@@ -298,8 +298,8 @@
       </header>
 
       <!-- Main Full-Width Content Area -->
-      <main id="content" role="content" class="grow pt-5 pb-8 w-full">
-        <div class="kt-container-fluid w-full" id="contentContainer">
+      <main id="content" role="content" class="grow pt-5 pb-8 w-full min-w-0">
+        <div class="kt-container-fluid w-full min-w-0 max-w-full" id="contentContainer">
           <!-- Flash Messages -->
           <div v-if="flash.success" class="mb-5 px-4 py-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center justify-between">
             <span><i class="ki-filled ki-check-circle me-1.5"></i> {{ flash.success }}</span>
@@ -422,7 +422,7 @@ const menuGroups = computed(() => {
       items: [
         hasPerm('students.view') && { title: 'Students', path: '/admin/students', icon: 'ki-filled ki-people' },
         hasPerm('teachers.view') && { title: 'Instructors', path: '/admin/teachers', icon: 'ki-filled ki-teacher' },
-        hasPerm('parents.view') && { title: 'Parents', path: '/admin/parents', icon: 'ki-filled ki-profile-user' },
+        hasPerm('parents.view') && { title: 'Parents', path: '/admin/parents', icon: 'ki-filled ki-users' },
       ].filter(Boolean),
     },
     {

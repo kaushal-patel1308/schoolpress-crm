@@ -32,3 +32,23 @@ select.kt-select {
     flex-wrap: wrap;
     gap: 0.5rem;
 }
+
+/* Keep sidebar menu items readable and scrollbar unobtrusive */
+.kt-sidebar .kt-sidebar-wrapper {
+    width: 100% !important;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+}
+
+.kt-sidebar .kt-sidebar-wrapper::-webkit-scrollbar {
+    width: 5px;
+}
+
+.kt-sidebar .kt-sidebar-wrapper::-webkit-scrollbar-thumb {
+    background-color: rgba(100, 116, 139, 0.35);
+    border-radius: 9999px;
+}
+
+.kt-sidebar .kt-menu-link {
+    margin-inline: 0 !important;
+}

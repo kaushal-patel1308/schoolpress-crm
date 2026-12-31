@@ -22,7 +22,7 @@
             v-for="box in boxes"
             :key="box.id"
             :class="[
-              'rounded-xl border p-4 flex flex-col justify-between min-h-[225px] transition-colors',
+              'rounded-xl border p-4 flex flex-col justify-between min-h-[225px] min-w-0 transition-colors',
               box.file ? 'border-emerald-300 bg-emerald-50/30' : 'border-border bg-white'
             ]"
           >
@@ -51,8 +51,8 @@
                 </span>
               </div>
 
-              <div v-if="box.file" class="p-2.5 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-xs mb-3 break-words">
-                <div class="font-semibold text-foreground">{{ box.file.file_name }}</div>
+              <div v-if="box.file" class="p-2.5 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-xs mb-3 min-w-0">
+                <div class="font-semibold text-foreground break-all">{{ box.file.file_name }}</div>
                 <a
                   :href="$url(`/admin/payments/file/${box.file.id}?mode=inline`)"
                   target="_blank"
