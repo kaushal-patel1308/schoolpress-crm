@@ -41,10 +41,22 @@
         <td class="font-medium text-sm text-mono">{{ e.name }}</td>
         <td class="text-sm text-foreground">{{ e.school_class?.name || 'All / Standalone' }}</td>
         <td>
-          <div class="flex flex-wrap gap-1">
-            <span v-for="s in e.subjects" :key="s.id" class="px-2 py-0.5 text-xs rounded bg-primary/10 text-primary">
-              {{ s.name }}
-            </span>
+          <div class="flex flex-col gap-1">
+            <div v-for="s in e.subjects" :key="s.id" class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 text-xs rounded bg-primary/10 text-primary font-medium">
+                {{ s.name }}
+              </span>
+              <span
+                v-if="s.pivot?.exam_date || s.pivot?.start_time || s.pivot?.end_time || s.pivot?.room"
+                class="text-[11px] text-secondary-foreground font-mono"
+              >
+                {{ s.pivot?.exam_date || e.start_date || '' }}
+                <template v-if="s.pivot?.start_time || s.pivot?.end_time">
+                  ({{ formatTime(s.pivot?.start_time) || '?' }}–{{ formatTime(s.pivot?.end_time) || '?' }})
+                </template>
+                <template v-if="s.pivot?.room"> • {{ s.pivot.room }}</template>
+              </span>
+            </div>
           </div>
         </td>
         <td>
@@ -68,7 +80,12 @@
             <span v-else-if="!(e.coefficients || []).length" class="text-xs text-secondary-foreground">-</span>
           </div>
         </td>
-        <td class="text-sm text-foreground whitespace-nowrap">{{ e.start_date || '-' }} → {{ e.end_date || '-' }}</td>
+        <td class="text-sm text-foreground whitespace-nowrap">
+          <div>{{ e.start_date || '-' }} → {{ e.end_date || '-' }}</div>
+          <div v-if="e.start_time || e.end_time" class="text-xs text-secondary-foreground font-mono mt-0.5">
+            {{ formatTime(e.start_time) || '?' }} – {{ formatTime(e.end_time) || '?' }}
+          </div>
+        </td>
       </template>
 
       <template v-if="canManage" #actions="{ row: e }">
@@ -175,39 +192,116 @@
     </div>
 
     <!-- Create / Edit Exam Modal -->
-    <div v-if="showModal" class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-      <div class="bg-white rounded-xl max-w-lg w-full p-6 space-y-4">
+    <div v-if="showModal" class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+      <div class="bg-white rounded-xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto my-auto">
         <h3 class="text-lg font-bold">{{ editing ? 'Edit Exam' : 'Create Exam' }}</h3>
-        <form @submit.prevent="submit" class="space-y-3">
-          <div>
-            <label class="block text-xs font-medium mb-1">Exam Name *</label>
-            <input v-model="form.name" type="text" class="kt-input w-full" required />
+        <form @submit.prevent="submit" class="space-y-4">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium mb-1">Exam Name *</label>
+              <input v-model="form.name" type="text" class="kt-input w-full" required />
+            </div>
+            <div v-if="settings.academic_mode !== 'subject_only'">
+              <label class="block text-xs font-medium mb-1">Class</label>
+              <select v-model="form.class_id" class="kt-select w-full">
+                <option :value="null">-- Optional / Standalone --</option>
+                <option v-for="c in classes" :key="c.id" :value="c.id">{{ c.name }}</option>
+              </select>
+            </div>
           </div>
-          <div v-if="settings.academic_mode !== 'subject_only'">
-            <label class="block text-xs font-medium mb-1">Class</label>
-            <select v-model="form.class_id" class="kt-select w-full">
-              <option :value="null">-- Optional / Standalone --</option>
-              <option v-for="c in classes" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
+
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div>
               <label class="block text-xs font-medium mb-1">Start Date</label>
               <input v-model="form.start_date" type="date" class="kt-input w-full" />
             </div>
             <div>
+              <label class="block text-xs font-medium mb-1">Start Time (Optional)</label>
+              <input v-model="form.start_time" type="time" class="kt-input w-full" />
+            </div>
+            <div>
               <label class="block text-xs font-medium mb-1">End Date</label>
               <input v-model="form.end_date" type="date" class="kt-input w-full" />
             </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">End Time (Optional)</label>
+              <input v-model="form.end_time" type="time" class="kt-input w-full" />
+            </div>
           </div>
-          <div v-if="settings.academic_mode !== 'class_only'">
-            <label class="block text-xs font-medium mb-1">Subjects</label>
-            <MultiSelectDropdown
-              v-model="form.subject_ids"
-              :options="subjects"
-              placeholder="-- Select Subjects --"
-            />
+
+          <div v-if="settings.academic_mode !== 'class_only'" class="space-y-3">
+            <div>
+              <label class="block text-xs font-medium mb-1">Subjects</label>
+              <MultiSelectDropdown
+                v-model="form.subject_ids"
+                :options="subjects"
+                placeholder="-- Select Subjects --"
+              />
+            </div>
+
+            <!-- Per-Subject Exam Date & Time Slot -->
+            <div v-if="form.subject_ids.length" class="border border-border rounded-lg p-3 bg-accent/20 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-semibold text-foreground">Subject-Wise Exam Date &amp; Time Slots (Optional)</div>
+                  <div class="text-[11px] text-muted-foreground">Set a specific date, time slot, and room per subject when subjects are examined at different times.</div>
+                </div>
+                <button
+                  type="button"
+                  @click="copyExamTimingToSubjects"
+                  class="kt-btn kt-btn-light kt-btn-xs"
+                >
+                  Copy Exam Date/Time to All
+                </button>
+              </div>
+
+              <div class="space-y-2 max-h-56 overflow-y-auto pr-1">
+                <div
+                  v-for="sid in form.subject_ids"
+                  :key="sid"
+                  class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2 rounded-lg bg-white border border-border"
+                >
+                  <div class="sm:col-span-4 text-xs font-semibold text-foreground truncate" :title="subjectName(sid)">
+                    {{ subjectName(sid) }}
+                  </div>
+                  <div class="sm:col-span-3">
+                    <input
+                      v-model="ensureSchedule(sid).exam_date"
+                      type="date"
+                      class="kt-input kt-input-sm w-full text-xs"
+                      title="Subject Exam Date"
+                    />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <input
+                      v-model="ensureSchedule(sid).start_time"
+                      type="time"
+                      class="kt-input kt-input-sm w-full text-xs"
+                      title="Start Time"
+                    />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <input
+                      v-model="ensureSchedule(sid).end_time"
+                      type="time"
+                      class="kt-input kt-input-sm w-full text-xs"
+                      title="End Time"
+                    />
+                  </div>
+                  <div class="sm:col-span-1">
+                    <input
+                      v-model="ensureSchedule(sid).room"
+                      type="text"
+                      class="kt-input kt-input-sm w-full text-xs"
+                      placeholder="Room"
+                      title="Room / Hall"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
+
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" @click="showModal = false" class="kt-btn kt-btn-outline">Cancel</button>
             <button type="submit" :disabled="form.processing" class="kt-btn kt-btn-primary">Save</button>
@@ -304,25 +398,78 @@ const saveWeights = () => {
 // Schedule CRUD State
 const showModal = ref(false);
 const editing = ref(null);
-const form = useForm({ name: '', class_id: null, start_date: '', end_date: '', subject_ids: [] });
+const form = useForm({
+  name: '',
+  class_id: null,
+  start_date: '',
+  start_time: '',
+  end_date: '',
+  end_time: '',
+  subject_ids: [],
+  subject_schedules: {},
+});
+
+const formatTime = (t) => (t ? String(t).slice(0, 5) : '');
+const subjectName = (sid) => props.subjects.find((s) => s.id === sid)?.name || `Subject #${sid}`;
+
+const ensureSchedule = (sid) => {
+  if (!form.subject_schedules[sid]) {
+    form.subject_schedules[sid] = {
+      exam_date: form.start_date || '',
+      start_time: form.start_time || '',
+      end_time: form.end_time || '',
+      room: '',
+    };
+  }
+  return form.subject_schedules[sid];
+};
+
+watch(() => form.subject_ids, (ids) => {
+  (ids || []).forEach((sid) => ensureSchedule(sid));
+}, { deep: true });
+
+const copyExamTimingToSubjects = () => {
+  (form.subject_ids || []).forEach((sid) => {
+    const row = ensureSchedule(sid);
+    row.exam_date = form.start_date || row.exam_date;
+    row.start_time = form.start_time || row.start_time;
+    row.end_time = form.end_time || row.end_time;
+  });
+};
 
 const openCreate = () => {
   editing.value = null;
   form.name = '';
   form.class_id = null;
   form.start_date = '';
+  form.start_time = '';
   form.end_date = '';
+  form.end_time = '';
   form.subject_ids = [];
+  form.subject_schedules = {};
   form.clearErrors();
   showModal.value = true;
 };
 
 const openEdit = (e) => {
   editing.value = e;
+  form.clearErrors();
   form.name = e.name;
   form.class_id = e.class_id;
-  form.start_date = e.start_date || '';
-  form.end_date = e.end_date || '';
+  form.start_date = e.start_date ? String(e.start_date).slice(0, 10) : '';
+  form.start_time = formatTime(e.start_time);
+  form.end_date = e.end_date ? String(e.end_date).slice(0, 10) : '';
+  form.end_time = formatTime(e.end_time);
+  const scheds = {};
+  (e.subjects || []).forEach((s) => {
+    scheds[s.id] = {
+      exam_date: s.pivot?.exam_date ? String(s.pivot.exam_date).slice(0, 10) : '',
+      start_time: formatTime(s.pivot?.start_time),
+      end_time: formatTime(s.pivot?.end_time),
+      room: s.pivot?.room || '',
+    };
+  });
+  form.subject_schedules = scheds;
   form.subject_ids = (e.subjects || []).map((s) => s.id);
   showModal.value = true;
 };

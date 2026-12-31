@@ -162,22 +162,67 @@ const dashboardCalendarItems = computed(() => {
     },
   }));
 
-  const examItems = (props.exams || []).map((ex) => ({
-    id: `ex-${ex.id}`,
-    title: ex.school_class ? `${ex.name} (${ex.school_class.name})` : ex.name,
-    start: ex.start_date?.slice(0, 10),
-    end: exclusiveNextDay(ex.end_date || ex.start_date),
-    allDay: true,
-    backgroundColor: '#dc2626',
-    borderColor: '#dc2626',
-    textColor: '#ffffff',
-    extendedProps: {
-      kind: 'Exam',
-      description: ex.school_class ? `Class: ${ex.school_class.name}` : 'School Exam',
-      dateText: ex.end_date && ex.end_date !== ex.start_date ? `${ex.start_date?.slice(0, 10)} → ${ex.end_date?.slice(0, 10)}` : ex.start_date?.slice(0, 10),
-      color: '#dc2626',
-    },
-  }));
+  const fmtTime = (t) => (t ? String(t).slice(0, 5) : '');
+
+  const examItems = [];
+  (props.exams || []).forEach((ex) => {
+    const scheduledSubs = (ex.subjects || []).filter((s) => s.pivot?.exam_date || s.pivot?.start_time);
+
+    if (scheduledSubs.length) {
+      scheduledSubs.forEach((s) => {
+        const d = (s.pivot?.exam_date || ex.start_date || '').slice(0, 10);
+        if (!d) return;
+        const st = fmtTime(s.pivot?.start_time || ex.start_time);
+        const et = fmtTime(s.pivot?.end_time || ex.end_time);
+        const timeRange = st ? `${st}${et ? ' – ' + et : ''}` : '';
+        const details = [
+          ex.school_class ? `Class: ${ex.school_class.name}` : null,
+          `Subject: ${s.name}`,
+          timeRange ? `Time: ${timeRange}` : null,
+          s.pivot?.room ? `Room: ${s.pivot.room}` : null,
+        ].filter(Boolean).join('\n');
+
+        examItems.push({
+          id: `ex-${ex.id}-sub-${s.id}`,
+          title: `${ex.name}: ${s.name}${st ? ' (' + st + ')' : ''}`,
+          start: st ? `${d}T${st}:00` : d,
+          end: st && et ? `${d}T${et}:00` : exclusiveNextDay(d),
+          allDay: !st,
+          backgroundColor: '#dc2626',
+          borderColor: '#dc2626',
+          textColor: '#ffffff',
+          extendedProps: {
+            kind: 'Exam',
+            description: details,
+            dateText: timeRange ? `${d} • ${timeRange}` : d,
+            color: '#dc2626',
+          },
+        });
+      });
+    } else if (ex.start_date) {
+      const sd = ex.start_date.slice(0, 10);
+      const ed = (ex.end_date || ex.start_date).slice(0, 10);
+      const st = fmtTime(ex.start_time);
+      const et = fmtTime(ex.end_time);
+      const timeRange = st ? `${st}${et ? ' – ' + et : ''}` : '';
+      examItems.push({
+        id: `ex-${ex.id}`,
+        title: ex.school_class ? `${ex.name} (${ex.school_class.name})` : ex.name,
+        start: st ? `${sd}T${st}:00` : sd,
+        end: st && et ? `${ed}T${et}:00` : exclusiveNextDay(ed),
+        allDay: !st,
+        backgroundColor: '#dc2626',
+        borderColor: '#dc2626',
+        textColor: '#ffffff',
+        extendedProps: {
+          kind: 'Exam',
+          description: [ex.school_class ? `Class: ${ex.school_class.name}` : 'School Exam', timeRange ? `Time: ${timeRange}` : null].filter(Boolean).join('\n'),
+          dateText: (ed !== sd ? `${sd} → ${ed}` : sd) + (timeRange ? ` • ${timeRange}` : ''),
+          color: '#dc2626',
+        },
+      });
+    }
+  });
 
   return [...evItems, ...examItems];
 });

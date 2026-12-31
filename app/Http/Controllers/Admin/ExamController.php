@@ -44,49 +44,87 @@ class ExamController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'name'        => ['required', 'string', 'max:200'],
-            'class_id'    => ['nullable', 'exists:school_classes,id'],
-            'start_date'  => ['nullable', 'date'],
-            'end_date'    => ['nullable', 'date'],
-            'subject_ids' => ['array'],
-        ]);
+        $data = $this->validateExamRequest($request);
 
         $exam = Exam::create([
             'name'       => $data['name'],
             'class_id'   => $data['class_id'] ?: null,
             'start_date' => $data['start_date'] ?: null,
+            'start_time' => $this->normalizeTime($data['start_time'] ?? null),
             'end_date'   => $data['end_date'] ?: null,
+            'end_time'   => $this->normalizeTime($data['end_time'] ?? null),
             'created_by' => $request->user()->id,
         ]);
 
-        if (!empty($data['subject_ids'])) {
-            $exam->subjects()->sync($data['subject_ids']);
-        }
+        $this->syncExamSubjects($exam, $data['subject_ids'] ?? [], $data['subject_schedules'] ?? []);
 
         return back()->with('success', "Exam \"{$exam->name}\" created.");
     }
 
     public function update(Request $request, Exam $exam)
     {
-        $data = $request->validate([
-            'name'        => ['required', 'string', 'max:200'],
-            'class_id'    => ['nullable', 'exists:school_classes,id'],
-            'start_date'  => ['nullable', 'date'],
-            'end_date'    => ['nullable', 'date'],
-            'subject_ids' => ['array'],
-        ]);
+        $data = $this->validateExamRequest($request);
 
         $exam->update([
             'name'       => $data['name'],
             'class_id'   => $data['class_id'] ?: null,
             'start_date' => $data['start_date'] ?: null,
+            'start_time' => $this->normalizeTime($data['start_time'] ?? null),
             'end_date'   => $data['end_date'] ?: null,
+            'end_time'   => $this->normalizeTime($data['end_time'] ?? null),
         ]);
 
-        $exam->subjects()->sync($data['subject_ids'] ?? []);
+        $this->syncExamSubjects($exam, $data['subject_ids'] ?? [], $data['subject_schedules'] ?? []);
 
         return back()->with('success', "Exam \"{$exam->name}\" updated.");
+    }
+
+    private function validateExamRequest(Request $request): array
+    {
+        return $request->validate([
+            'name'                           => ['required', 'string', 'max:200'],
+            'class_id'                       => ['nullable', 'exists:school_classes,id'],
+            'start_date'                     => ['nullable', 'date'],
+            'start_time'                     => ['nullable', 'string', 'max:10'],
+            'end_date'                       => ['nullable', 'date'],
+            'end_time'                       => ['nullable', 'string', 'max:10'],
+            'subject_ids'                    => ['array'],
+            'subject_ids.*'                  => ['integer', 'exists:subjects,id'],
+            'subject_schedules'              => ['nullable', 'array'],
+            'subject_schedules.*.exam_date'  => ['nullable', 'date'],
+            'subject_schedules.*.start_time' => ['nullable', 'string', 'max:10'],
+            'subject_schedules.*.end_time'   => ['nullable', 'string', 'max:10'],
+            'subject_schedules.*.room'       => ['nullable', 'string', 'max:80'],
+        ]);
+    }
+
+    private function syncExamSubjects(Exam $exam, array $subjectIds, array $schedules): void
+    {
+        $syncData = [];
+        foreach (array_unique(array_map('intval', $subjectIds)) as $sid) {
+            if ($sid <= 0) {
+                continue;
+            }
+            $row = $schedules[$sid] ?? $schedules[(string) $sid] ?? [];
+            $syncData[$sid] = [
+                'exam_date'  => !empty($row['exam_date']) ? $row['exam_date'] : null,
+                'start_time' => $this->normalizeTime($row['start_time'] ?? null),
+                'end_time'   => $this->normalizeTime($row['end_time'] ?? null),
+                'room'       => !empty($row['room']) ? trim((string) $row['room']) : null,
+            ];
+        }
+
+        $exam->subjects()->sync($syncData);
+    }
+
+    private function normalizeTime(?string $time): ?string
+    {
+        $raw = trim((string) $time);
+        if ($raw === '') {
+            return null;
+        }
+        $ts = strtotime($raw);
+        return $ts !== false ? date('H:i:s', $ts) : null;
     }
 
     public function destroy(Exam $exam)

@@ -35,8 +35,11 @@ class DashboardController extends Controller
             ->filter(fn ($ev) => $this->canViewEvent($ev, $user, $roles))
             ->values();
 
-        $exams = Exam::with('schoolClass:id,name')
-            ->whereNotNull('start_date')
+        $exams = Exam::with(['schoolClass:id,name', 'subjects:id,name'])
+            ->where(function ($q) {
+                $q->whereNotNull('start_date')
+                    ->orWhereHas('subjects', fn ($sq) => $sq->whereNotNull('exam_subject.exam_date'));
+            })
             ->orderBy('start_date')
             ->get();
 

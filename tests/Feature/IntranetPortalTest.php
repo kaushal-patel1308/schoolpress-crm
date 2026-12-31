@@ -839,4 +839,93 @@ class IntranetPortalTest extends TestCase
         $this->assertTrue($instructor->hasPermissionTo('marks.entry'));
         $this->actingAs($instructor)->get('/admin/pages')->assertStatus(403);
     }
+
+    public function test_exam_supports_exam_level_and_per_subject_dates_times_and_rooms(): void
+    {
+        $admin = User::where('email', 'admin@intranetsameparis.fr')->firstOrFail();
+        $class = SchoolClass::firstOrFail();
+
+        $sub1 = Subject::create(['name' => 'Corporate Finance', 'code' => 'FIN-501', 'max_mark' => 20, 'pass_mark' => 10]);
+        $sub2 = Subject::create(['name' => 'Digital Law', 'code' => 'LAW-502', 'max_mark' => 20, 'pass_mark' => 10]);
+
+        $this->actingAs($admin)->post('/admin/exams', [
+            'name'              => 'Session Janvier',
+            'class_id'          => $class->id,
+            'start_date'        => '2027-01-10',
+            'start_time'        => '09:00',
+            'end_date'          => '2027-01-15',
+            'end_time'          => '17:00',
+            'subject_ids'       => [$sub1->id, $sub2->id],
+            'subject_schedules' => [
+                $sub1->id => [
+                    'exam_date'  => '2027-01-10',
+                    'start_time' => '09:00',
+                    'end_time'   => '11:00',
+                    'room'       => 'Salle A1',
+                ],
+                $sub2->id => [
+                    'exam_date'  => '2027-01-12',
+                    'start_time' => '14:00',
+                    'end_time'   => '16:30',
+                    'room'       => 'Amphi B',
+                ],
+            ],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $exam = Exam::where('name', 'Session Janvier')->firstOrFail();
+        $this->assertSame('09:00:00', $exam->start_time);
+        $this->assertSame('17:00:00', $exam->end_time);
+
+        $this->assertDatabaseHas('exam_subject', [
+            'exam_id'    => $exam->id,
+            'subject_id' => $sub1->id,
+            'exam_date'  => '2027-01-10',
+            'start_time' => '09:00:00',
+            'end_time'   => '11:00:00',
+            'room'       => 'Salle A1',
+        ]);
+        $this->assertDatabaseHas('exam_subject', [
+            'exam_id'    => $exam->id,
+            'subject_id' => $sub2->id,
+            'exam_date'  => '2027-01-12',
+            'start_time' => '14:00:00',
+            'end_time'   => '16:30:00',
+            'room'       => 'Amphi B',
+        ]);
+
+        // Update schedule for sub1
+        $this->actingAs($admin)->put("/admin/exams/{$exam->id}", [
+            'name'              => 'Session Janvier',
+            'class_id'          => $class->id,
+            'start_date'        => '2027-01-10',
+            'start_time'        => '08:30',
+            'end_date'          => '2027-01-15',
+            'end_time'          => '17:00',
+            'subject_ids'       => [$sub1->id],
+            'subject_schedules' => [
+                $sub1->id => [
+                    'exam_date'  => '2027-01-11',
+                    'start_time' => '10:00',
+                    'end_time'   => '12:00',
+                    'room'       => 'Salle C3',
+                ],
+            ],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertDatabaseHas('exam_subject', [
+            'exam_id'    => $exam->id,
+            'subject_id' => $sub1->id,
+            'exam_date'  => '2027-01-11',
+            'start_time' => '10:00:00',
+            'end_time'   => '12:00:00',
+            'room'       => 'Salle C3',
+        ]);
+        $this->assertDatabaseMissing('exam_subject', [
+            'exam_id'    => $exam->id,
+            'subject_id' => $sub2->id,
+        ]);
+
+        $this->actingAs($admin)->get('/admin/exams')->assertStatus(200)->assertSee('Salle C3');
+        $this->actingAs($admin)->get('/admin/dashboard')->assertStatus(200)->assertSee('Salle C3');
+    }
 }
